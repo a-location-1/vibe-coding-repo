@@ -3,12 +3,12 @@
 > - **Files:** theater-architecture.html, check_data.mjs
 > - **Dates:** 2026-11-07 → 2026-11-07
 > - **Defaults:** Claude Code · Sonnet 5.5
-> - **Status:** prototype
-> - **Use:** none yet
-> - **Reusability:** artifact TBD · prompt pattern TBD
+> - **Status:** keeper
+> - **Use:** personal study
+> - **Reusability:** artifact medium · prompt pattern medium
 > - **Tags:** single-file-html, data-viz, theming
-> - **Takeaway:** TBD
-> - **Story value:** TBD
+> - **Takeaway:** superpowers is a powerful tool, but may be too heavy-weight for these kind of purposefully-tiny projects
+> - **Story value:** anecdote
 > - **Surprises:** Brainstorm → design → plan → build with the superpowers skills took 6 prompts; the plan's tasks were small enough to run inline. Headless Chrome via Playwright in the scratchpad let the agent test hover, focus, 375px and dark mode.
 
 # Prompt 1 (kick off project with brainstorming):
@@ -144,3 +144,19 @@ Native!
 ## Output 6:
 
 All nine plan tasks are built and verified, no commits made (as you chose). Details are in the final message of this session: six theatres (Greek, Roman, Elizabethan, Proscenium, Thrust, Black box) with plans, plus sections for Greek, Elizabethan, Proscenium and Black box. All checks passed: data validator `--complete`, 14 validator tests, 9 UI tests, every-part hover sweep, and the 375px and dark-mode sweeps. The review was a self-review, not a fresh reviewer.
+
+# Prompt 7 (add a Noh theatre after research; create and link a thumbnail):
+
+> - **Session:** continued · attached: none
+> - **Verified:** agent-tested
+> - **Human edits:** none
+
+Add a new architecture type, a Noh-style japanese performance space. Research it, and then add the data for it. 
+
+In addition, please add a thumbnail for the project - create the thumbnail, and then add it to index.html.
+
+## Output 7:
+
+Added a Noh stage as the third tab (after Roman, in rough chronological order), with a plan view and a section view. Researched with three web searches, mainly the Columbia JAANUS glossary, the Noh Theatre site and the Stanford Noh pages. All suites pass (validator 16, UI 9, 375px and dark mode sweeps, every-part hover sweep) and `check_data.mjs --complete` reports OK. Created `_thumbs/theater-architecture.svg` (Greek horseshoe plan) and linked it from `index.html`; the card renders with the thumbnail, hatched as a prototype. Nothing is committed.
+
+Judgment calls: I used Japanese names (Honbutai, Atoza, Hashigakari…) with plain-English descriptions. I left out the Koken-za and used generic "Front seating" and "Side seating", because the sources disagreed about seat names. The roof isn't described by the sources I found, so it relies on general knowledge.

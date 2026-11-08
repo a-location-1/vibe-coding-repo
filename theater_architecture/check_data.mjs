@@ -5,8 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ORDER = ['greek', 'roman', 'elizabethan', 'proscenium', 'thrust', 'blackbox'];
-const WITH_SECTION = new Set(['greek', 'elizabethan', 'proscenium', 'blackbox']);
+const ORDER = ['greek', 'roman', 'noh', 'elizabethan', 'proscenium', 'thrust', 'blackbox'];
+const WITH_SECTION = new Set(['greek', 'noh', 'elizabethan', 'proscenium', 'blackbox']);
 const CATEGORIES = new Set(['performance', 'audience', 'circulation', 'structure']);
 
 const REQUIRED = {
@@ -16,6 +16,10 @@ const REQUIRED = {
   },
   roman: {
     plan: ['cavea', 'orchestra', 'pulpitum', 'scaenae frons', 'vomitoria', 'aditus', 'praecinctio', 'porticus'],
+  },
+  noh: {
+    plan: ['honbutai', 'atoza', 'hashigakari', 'kagami-ita', 'agemaku', 'kirido-guchi', 'jiutai-za', 'three pines', 'pillars', 'shirasu', 'front seating'],
+    section: ['honbutai', 'atoza', 'kagami-ita', 'pillars', 'roof', 'shirasu', 'kizahashi', 'front seating'],
   },
   elizabethan: {
     plan: ['yard', 'galleries', 'stage', 'tiring house', 'pillars', 'trap door', 'entrances'],
