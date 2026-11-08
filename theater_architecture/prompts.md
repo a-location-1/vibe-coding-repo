@@ -1,15 +1,15 @@
 # Project: Theater Architecture
 
-> - **Files:** TBD
-> - **Dates:** 2026-11-07 → TBD
+> - **Files:** theater-architecture.html, check_data.mjs
+> - **Dates:** 2026-11-07 → 2026-11-07
 > - **Defaults:** Claude Code · Sonnet 5.5
 > - **Status:** prototype
 > - **Use:** none yet
 > - **Reusability:** artifact TBD · prompt pattern TBD
-> - **Tags:** single-file-html, data-viz
+> - **Tags:** single-file-html, data-viz, theming
 > - **Takeaway:** TBD
 > - **Story value:** TBD
-> - **Surprises:** TBD
+> - **Surprises:** Brainstorm → design → plan → build with the superpowers skills took 6 prompts; the plan's tasks were small enough to run inline. Headless Chrome via Playwright in the scratchpad let the agent test hover, focus, 375px and dark mode.
 
 # Prompt 1 (kick off project with brainstorming):
 
@@ -129,3 +129,18 @@ What happens now, in terms of superpowers best practice - using-git-worktrees, w
 ## Output 5:
 
 Plan complete and saved to `docs/superpowers/plans/2026-11-07-theater-architecture.md`. Skipped a worktree because the work stays on the current branch, as requested. Nothing is built yet.
+
+# Prompt 6 (choose native execution; ask how skills get triggered):
+
+> - **Session:** continued · attached: none
+> - **Time:** TBD
+> - **Verified:** agent-tested
+> - **Human edits:** none
+
+Native!
+
+(And to clarify, I believe saying to go, now, is essentially equivalent to using executing-plans, because the plan already specifies that the agent should use that skill? Is the idea that the keywords are only so necessary, because the agent already is expected to use the skills?)
+
+## Output 6:
+
+All nine plan tasks are built and verified, no commits made (as you chose). Details are in the final message of this session: six theatres (Greek, Roman, Elizabethan, Proscenium, Thrust, Black box) with plans, plus sections for Greek, Elizabethan, Proscenium and Black box. All checks passed: data validator `--complete`, 14 validator tests, 9 UI tests, every-part hover sweep, and the 375px and dark-mode sweeps. The review was a self-review, not a fresh reviewer.
