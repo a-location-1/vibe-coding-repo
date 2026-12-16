@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Theater Architecture</title>
+<style>
+  :root {
+    --bg: #f6f3ee; --ink: #26231f; --muted: #6b655c; --panel: #fffdf9; --line: #d9d2c5;
+    --performance: #e2a46a; --audience: #8fb3d1; --circulation: #b7d3a4; --structure: #c9c3b8;
+    --outline: #4a443c; --accent: #8a3b2a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16140f; --ink: #ece6da; --muted: #a39b8c; --panel: #1f1c16; --line: #3a362c;
+      --performance: #c98a4c; --audience: #5f89ab; --circulation: #7da36a; --structure: #6e685c;
+      --outline: #cfc7b8; --accent: #e0907a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px; background: var(--bg); color: var(--ink); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 960px; margin: 0 auto; }
+  h1 { margin: 0 0 12px; font-size: 1.5rem; }
+  #tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  #tabs button { flex: none; padding: 8px 14px; border: 1px solid var(--line); border-radius: 8px 8px 0 0; background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
+  #tabs button[aria-selected="true"] { background: var(--panel); border-bottom-color: var(--panel); font-weight: 600; box-shadow: inset 0 -3px 0 var(--accent); }
+  #controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin: 12px 0 4px; }
+  #caption { margin: 0; color: var(--muted); flex: 1 1 240px; }
+  #view-switch { display: flex; gap: 0; }
+  #view-switch[hidden] { display: none; }
+  #view-switch button { padding: 6px 14px; border: 1px solid var(--line); background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
+  #view-switch button:first-child { border-radius: 8px 0 0 8px; }
+  #view-switch button:last-child { border-radius: 0 8px 8px 0; border-left: 0; }
+  #view-switch button[aria-pressed="true"] { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+  .toggle { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+  figure { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 0 0 10px 10px; padding: 8px; }
+  svg#stage { display: block; width: 100%; height: auto; }
+  .part { outline: none; cursor: help; }
+  .part .shape { stroke: var(--outline); stroke-width: 1.5; stroke-linejoin: round; }
+  .part .tex { stroke: none; pointer-events: none; }
+  .part .hit { fill: transparent; stroke: transparent; stroke-width: 14; pointer-events: all; }
+  .part:hover .shape, .part:focus .shape { stroke: var(--accent); stroke-width: 3; }
+  .part:focus-visible .shape { stroke-dasharray: 6 3; }
+  .cat-performance .shape { fill: var(--performance); }
+  .cat-audience .shape { fill: var(--audience); }
+  .cat-circulation .shape { fill: var(--circulation); }
+  .cat-structure .shape { fill: var(--structure); }
+  .tex-line { stroke: var(--outline); stroke-width: 1; opacity: .45; fill: none; }
+  .tex-dot { fill: var(--outline); opacity: .45; }
+  .label, .leader { display: none; pointer-events: none; }
+  .show-all .label { display: block; font-size: 12px; text-anchor: middle; dominant-baseline: middle; fill: var(--ink); paint-order: stroke; stroke: var(--panel); stroke-width: 4px; stroke-linejoin: round; }
+  .show-all .leader { display: block; stroke: var(--ink); stroke-width: 1; }
+  #legend { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 12px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: .9rem; }
+  #legend li { display: inline-flex; align-items: center; gap: 6px; }
+  #tip { position: fixed; z-index: 10; max-width: min(280px, calc(100vw - 16px)); padding: 8px 10px; border-radius: 8px; background: var(--ink); color: var(--bg); box-shadow: 0 4px 14px rgba(0,0,0,.3); pointer-events: none; font-size: .9rem; }
+  #tip[hidden] { display: none; }
+  #tip strong, #tip span { display: block; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <pattern id="tex-audience" width="8" height="8" patternUnits="userSpaceOnUse"><circle class="tex-dot" cx="4" cy="4" r="1.2"/></pattern>
+    <pattern id="tex-circulation" width="8" height="8" patternUnits="userSpaceOnUse"><path class="tex-line" d="M-2 10 L10 -2"/></pattern>
+    <pattern id="tex-structure" width="8" height="8" patternUnits="userSpaceOnUse"><path class="tex-line" d="M0 0 L8 8 M8 0 L0 8"/></pattern>
+  </defs>
+</svg>
+<main>
+  <h1>Theater Architecture</h1>
+  <div id="tabs" role="tablist" aria-label="Theatre types"></div>
+  <div id="controls">
+    <p id="caption"></p>
+    <div id="view-switch" role="group" aria-label="View" hidden>
+      <button type="button" data-view="plan">Plan</button>
+      <button type="button" data-view="section">Section</button>
+    </div>
+    <span class="toggle"><input type="checkbox" id="toggle-labels"><label for="toggle-labels">Show all labels</label></span>
+  </div>
+  <figure><svg id="stage" role="group" aria-label="Theatre diagram"></svg></figure>
+  <ul id="legend" aria-label="Legend"></ul>
+</main>
+<div id="tip" role="tooltip" hidden><strong></strong><span></span></div>
+
+<script type="application/json" id="theatre-data">[
+{"id":"greek","name":"Greek","caption":"5th-4th c. BCE · loosely after Epidaurus","views":{
+  "plan":{"viewBox":"0 0 800 560","parts":[
+   {"id":"theatron","name":"Theatron","desc":"The curved seating area, built into a hillside.","category":"audience","d":"M158.5 324.7 A250 250 0 1 1 641.5 324.7 L506.3 288.5 A110 110 0 1 0 293.7 288.5 Z","label":{"x":512.5,"y":65.1}},
+   {"id":"kerkides","name":"Kerkides","desc":"Wedge-shaped blocks of seats between stairways (one is outlined here).","category":"audience","d":"M260.9 52.3 A250 250 0 0 1 394.8 10.1 L397.7 150 A110 110 0 0 0 338.8 168.6 Z","label":{"x":335.1,"y":60.3}},
+   {"id":"stairways","name":"Stairways","desc":"Radial steps that let spectators climb between the seating blocks.","category":"circulation","d":"M163.3 179.4 A250 250 0 0 1 166.9 169.6 L297.4 220.2 A110 110 0 0 0 295.9 224.6 Z M252.3 58.3 A250 250 0 0 1 260.9 52.3 L338.8 168.6 A110 110 0 0 0 335 171.2 Z M394.8 10.1 A250 250 0 0 1 405.2 10.1 L402.3 150 A110 110 0 0 0 397.7 150 Z M539.1 52.3 A250 250 0 0 1 547.7 58.3 L465 171.2 A110 110 0 0 0 461.2 168.6 Z M633.1 169.6 A250 250 0 0 1 636.7 179.4 L504.1 224.6 A110 110 0 0 0 502.6 220.2 Z","label":{"x":680,"y":150,"to":[531.6,212.1]}},
+   {"id":"diazoma","name":"Diazoma","desc":"A horizontal walkway that divides the seating into upper and lower tiers.","category":"circulation","d":"M220 298.3 A184 184 0 1 1 580 298.3 L568.2 295.8 A172 172 0 1 0 231.8 295.8 Z","label":{"x":95,"y":250,"to":[223,260]}},
+   {"id":"orchestra","name":"Orchestra","desc":"The circular floor where the chorus danced and sang.","category":"performance","d":"M310 260 A90 90 0 1 1 490 260 A90 90 0 1 1 310 260 Z","label":{"x":400,"y":312}},
+   {"id":"thymele","name":"Thymele","desc":"A small altar at the centre of the orchestra.","category":"performance","d":"M388 260 A12 12 0 1 1 412 260 A12 12 0 1 1 388 260 Z","label":{"x":400,"y":222,"to":[400,248]}},
+   {"id":"parodoi","name":"Parodoi","desc":"Side passages where the chorus and audience entered the orchestra.","category":"circulation","d":"M170 350 L300 318 L300 352 L262 372 L170 392 Z M630 350 L500 318 L500 352 L538 372 L630 392 Z","label":{"x":110,"y":425,"to":[215,366]}},
+   {"id":"proskenion","name":"Proskenion","desc":"A raised platform or colonnade in front of the stage building.","category":"performance","d":"M280 352 H520 V376 H280 Z","label":{"x":400,"y":364}},
+   {"id":"skene","name":"Skene","desc":"The stage building behind the orchestra, used for scenery and changing.","category":"structure","d":"M260 376 H540 V430 H260 Z","label":{"x":400,"y":403}}]},
+  "section":{"viewBox":"0 0 800 560","parts":[
+   {"id":"theatron","name":"Theatron","desc":"The curved seating area, built into a hillside.","category":"audience","d":"M60 440 L380 440 L380 440 L380 423 L357.1 423 L357.1 406 L334.3 406 L334.3 389 L311.4 389 L311.4 372 L288.6 372 L288.6 355 L265.7 355 L265.7 338 L242.9 338 L242.9 321 L220 321 L220 304 L197.1 304 L197.1 287 L174.3 287 L174.3 270 L151.4 270 L151.4 253 L128.6 253 L128.6 236 L105.7 236 L105.7 219 L82.9 219 L82.9 202 L60 202 Z","label":{"x":200,"y":405}},
+   {"id":"orchestra","name":"Orchestra","desc":"The circular floor where the chorus danced and sang.","category":"performance","d":"M380 440 H570 V452 H380 Z","label":{"x":475,"y":485,"to":[475,452]}},
+   {"id":"proskenion","name":"Proskenion","desc":"A raised platform or colonnade in front of the stage building.","category":"performance","d":"M570 400 H614 V452 H570 Z","label":{"x":560,"y":275,"to":[588,400]}},
+   {"id":"skene","name":"Skene","desc":"The stage building behind the orchestra, used for scenery and changing.","category":"structure","d":"M614 300 H760 V452 H614 Z","label":{"x":687,"y":380}}]}}},
+{"id":"roman","name":"Roman","caption":"1st c. CE · loosely after Orange","views":{
+  "plan":{"viewBox":"0 0 800 560","parts":[
+   {"id":"cavea","name":"Cavea","desc":"The semicircular seating bowl, often held up by stone arches and vaults.","category":"audience","d":"M150 300 A250 250 0 0 1 650 300 L490 300 A90 90 0 0 0 310 300 Z","label":{"x":400,"y":85}},
+   {"id":"praecinctio","name":"Praecinctio","desc":"A curving walkway that separates the tiers of seats.","category":"circulation","d":"M220.2 290.6 A180 180 0 0 1 579.8 290.6 L567.8 291.2 A168 168 0 0 0 232.2 291.2 Z","label":{"x":110,"y":200,"to":[236.5,240.5]}},
+   {"id":"vomitoria","name":"Vomitoria","desc":"Passages through the seating that let crowds enter and leave quickly.","category":"circulation","d":"M190.3 163.8 A250 250 0 0 1 200.3 149.5 L256.2 191.7 A180 180 0 0 0 249 202 Z M306.3 68.2 A250 250 0 0 1 322.7 62.2 L344.4 128.8 A180 180 0 0 0 332.6 133.1 Z M477.3 62.2 A250 250 0 0 1 493.7 68.2 L467.4 133.1 A180 180 0 0 0 455.6 128.8 Z M599.7 149.5 A250 250 0 0 1 609.7 163.8 L551 202 A180 180 0 0 0 543.8 191.7 Z","label":{"x":700,"y":130,"to":[576.1,176.7]}},
+   {"id":"orchestra","name":"Orchestra","desc":"A semicircular floor, often holding seats for important guests.","category":"performance","d":"M400 300 L310 300 A90 90 0 0 1 490 300 Z","label":{"x":400,"y":265}},
+   {"id":"pulpitum","name":"Pulpitum","desc":"The raised stage platform where actors performed.","category":"performance","d":"M180 300 H620 V345 H180 Z","label":{"x":400,"y":322}},
+   {"id":"scaenae-frons","name":"Scaenae frons","desc":"The tall decorated wall at the back of the stage.","category":"structure","d":"M180 345 H620 V372 H180 Z","label":{"x":400,"y":359}},
+   {"id":"aditus","name":"Aditus","desc":"Side passages between the seating and the stage building.","category":"circulation","d":"M150 300 H180 V372 H150 Z M620 300 H650 V372 H620 Z","label":{"x":95,"y":395,"to":[165,340]}},
+   {"id":"porticus","name":"Porticus","desc":"A colonnaded walk behind the stage building where the audience could stroll.","category":"structure","d":"M180 382 H620 V436 H180 Z","label":{"x":400,"y":409}}]}}},
+{"id":"noh","name":"Noh","caption":"14th c. onward · loosely after a traditional Noh stage","views":{
+  "plan":{"viewBox":"0 0 800 560","parts":[
+   {"id":"front-seating","name":"Front seating","desc":"Seats facing the stage head-on (shomen), usually the most prized view.","category":"audience","d":"M200 495 H600 V550 H200 Z","label":{"x":400,"y":522}},
+   {"id":"side-seating","name":"Side seating","desc":"Seats beside the stage that give an angled view of the performance.","category":"audience","d":"M600 300 H720 V410 H600 Z","label":{"x":660,"y":355}},
+   {"id":"shirasu","name":"Shirasu","desc":"A strip of white gravel between the stage and the audience.","category":"structure","d":"M240 428 H560 V484 H240 Z","label":{"x":400,"y":456}},
+   {"id":"kizahashi","name":"Kizahashi","desc":"Small steps at the front of the stage, no longer used in modern performances.","category":"circulation","d":"M280 410 H520 V426 H280 Z","label":{"x":400,"y":418}},
+   {"id":"honbutai","name":"Honbutai","desc":"The main stage: a bare square floor, about six metres on each side.","category":"performance","d":"M280 170 H520 V410 H280 Z","label":{"x":400,"y":290}},
+   {"id":"atoza","name":"Atoza","desc":"The rear stage, where the musicians and stage attendants sit.","category":"performance","d":"M280 110 H520 V170 H280 Z","label":{"x":400,"y":140}},
+   {"id":"kagami-ita","name":"Kagami-ita","desc":"The back wall, usually painted with a large pine tree.","category":"structure","d":"M280 100 H520 V110 H280 Z","label":{"x":400,"y":70,"to":[400,105]}},
+   {"id":"jiutai-za","name":"Jiutai-za","desc":"The side seats where the chorus sits, along the right edge of the stage.","category":"performance","d":"M520 170 H560 V330 H520 Z","label":{"x":650,"y":230,"to":[545,240]}},
+   {"id":"kirido-guchi","name":"Kirido-guchi","desc":"A small low door at the rear right, used by the chorus and attendants.","category":"circulation","d":"M560 175 H574 V211 H560 Z","label":{"x":680,"y":150,"to":[567,185]}},
+   {"id":"hashigakari","name":"Hashigakari","desc":"The covered bridge that actors use to enter the stage, set at a slight angle.","category":"performance","d":"M280 115 L280 165 L70 140 L70 90 Z","label":{"x":200,"y":70,"to":[200,125]}},
+   {"id":"three-pines","name":"Three pines","desc":"Three small pines along the bridge, which mark distance and divide it into sections.","category":"structure","d":"M237 173 A8 8 0 1 1 253 173 A8 8 0 1 1 237 173 Z M167 165 A8 8 0 1 1 183 165 A8 8 0 1 1 167 165 Z M97 157 A8 8 0 1 1 113 157 A8 8 0 1 1 97 157 Z","label":{"x":150,"y":215,"to":[175,172]}},
+   {"id":"mirror-room","name":"Mirror room","desc":"The room behind the curtain where the lead actor prepares and puts on the mask.","category":"structure","d":"M8 76 H56 V154 H8 Z","label":{"x":60,"y":190,"to":[30,150]}},
+   {"id":"agemaku","name":"Agemaku","desc":"The curtain at the far end of the bridge, raised to let actors enter.","category":"structure","d":"M56 88 H70 V142 H56 Z","label":{"x":60,"y":40,"to":[63,90]}},
+   {"id":"pillars","name":"Pillars","desc":"Four corner posts that hold up the roof; the rear-left one is the lead actor’s post.","category":"structure","d":"M273 163 H287 V177 H273 Z M513 163 H527 V177 H513 Z M273 403 H287 V417 H273 Z M513 403 H527 V417 H513 Z","label":{"x":180,"y":420,"to":[273,410]}}]},
+  "section":{"viewBox":"0 0 800 560","parts":[
+   {"id":"front-seating","name":"Front seating","desc":"Seats facing the stage head-on (shomen), usually the most prized view.","category":"audience","d":"M30 432 H190 V458 H30 Z","label":{"x":110,"y":490,"to":[110,458]}},
+   {"id":"shirasu","name":"Shirasu","desc":"A strip of white gravel between the stage and the audience.","category":"structure","d":"M190 448 H340 V458 H190 Z","label":{"x":265,"y":490,"to":[265,458]}},
+   {"id":"kizahashi","name":"Kizahashi","desc":"Small steps at the front of the stage, no longer used in modern performances.","category":"circulation","d":"M340 458 L340 440 L352 440 L352 428 L364 428 L364 416 L376 416 L376 458 Z","label":{"x":358,"y":490,"to":[358,458]}},
+   {"id":"honbutai","name":"Honbutai","desc":"The main stage: a bare square floor, about six metres on each side.","category":"performance","d":"M376 410 H616 V426 H376 Z","label":{"x":496,"y":450,"to":[496,426]}},
+   {"id":"atoza","name":"Atoza","desc":"The rear stage, where the musicians and stage attendants sit.","category":"performance","d":"M616 410 H696 V426 H616 Z","label":{"x":656,"y":450,"to":[656,426]}},
+   {"id":"kagami-ita","name":"Kagami-ita","desc":"The back wall, usually painted with a large pine tree.","category":"structure","d":"M696 200 H708 V410 H696 Z","label":{"x":745,"y":300,"to":[708,300]}},
+   {"id":"pillars","name":"Pillars","desc":"Four corner posts that hold up the roof; two are seen from the side here.","category":"structure","d":"M376 160 H390 V410 H376 Z M602 160 H616 V410 H602 Z","label":{"x":480,"y":300,"to":[390,300]}},
+   {"id":"roof","name":"Roof","desc":"A tiled roof over the main stage, a reminder of when Noh stages stood outdoors.","category":"structure","d":"M340 160 L652 160 L600 90 L392 90 Z","label":{"x":496,"y":125}}]}}},
+{"id":"elizabethan","name":"Elizabethan","caption":"c. 1600 · loosely after the Globe","views":{
+  "plan":{"viewBox":"0 0 800 560","parts":[
+   {"id":"galleries","name":"Galleries","desc":"Three tiers of covered seating that ring the yard.","category":"audience","d":"M627.2 286 L604.9 354.4 L562.6 412.6 L504.4 454.9 L436 477.2 L364 477.2 L295.6 454.9 L237.4 412.6 L195.1 354.4 L172.8 286 L172.8 214 L195.1 145.6 L237.4 87.4 L295.6 45.1 L364 22.8 L436 22.8 L504.4 45.1 L562.6 87.4 L604.9 145.6 L627.2 214 Z M548.2 226.5 L533.7 181.9 L506.1 143.9 L468.1 116.3 L423.5 101.8 L376.5 101.8 L331.9 116.3 L293.9 143.9 L266.3 181.9 L251.8 226.5 L251.8 273.5 L266.3 318.1 L293.9 356.1 L331.9 383.7 L376.5 398.2 L423.5 398.2 L468.1 383.7 L506.1 356.1 L533.7 318.1 L548.2 273.5 Z","label":{"x":210,"y":250}},
+   {"id":"yard","name":"Yard","desc":"The open-air floor where the standing audience (groundlings) watched.","category":"audience","d":"M548.2 273.5 L533.7 318.1 L506.1 356.1 L468.1 383.7 L423.5 398.2 L376.5 398.2 L331.9 383.7 L293.9 356.1 L266.3 318.1 L251.8 273.5 L251.8 226.5 L266.3 181.9 L293.9 143.9 L331.9 116.3 L376.5 101.8 L423.5 101.8 L468.1 116.3 L506.1 143.9 L533.7 181.9 L548.2 226.5 Z","label":{"x":400,"y":180}},
+   {"id":"tiring-house","name":"Tiring house","desc":"The backstage building where actors dressed and waited to enter.","category":"structure","d":"M290 345 H510 V420 H290 Z","label":{"x":400,"y":380}},
+   {"id":"stage","name":"Stage","desc":"A raised platform that juts out into the middle of the yard.","category":"performance","d":"M330 250 H470 V345 H330 Z","label":{"x":400,"y":322}},
+   {"id":"trap-door","name":"Trap door","desc":"A hatch in the stage floor for ghosts, devils and sudden exits.","category":"performance","d":"M385 275 H415 V295 H385 Z","label":{"x":400,"y":232,"to":[400,276]}},
+   {"id":"entrances","name":"Entrances","desc":"The public way in from the street, plus the doors onto the stage.","category":"circulation","d":"M380 20 H420 V100 H380 Z M350 338 H366 V346 H350 Z M434 338 H450 V346 H434 Z","label":{"x":560,"y":40,"to":[415,60]}},
+   {"id":"pillars","name":"Pillars","desc":"Two posts that hold up the roof over the stage.","category":"structure","d":"M333 290 A7 7 0 1 1 347 290 A7 7 0 1 1 333 290 Z M453 290 A7 7 0 1 1 467 290 A7 7 0 1 1 453 290 Z","label":{"x":250,"y":330,"to":[334,293]}}]},
+  "section":{"viewBox":"0 0 800 560","parts":[
+   {"id":"yard","name":"Yard","desc":"The open-air floor where the standing audience (groundlings) watched.","category":"audience","d":"M120 470 H460 V484 H120 Z","label":{"x":290,"y":440,"to":[290,472]}},
+   {"id":"galleries","name":"Galleries","desc":"Three tiers of covered seating that ring the yard.","category":"audience","d":"M60 400 H120 V484 H60 Z M60 320 H135 V400 H60 Z M60 240 H150 V320 H60 Z","label":{"x":95,"y":360}},
+   {"id":"tiring-house","name":"Tiring house","desc":"The backstage building where actors dressed and waited to enter.","category":"structure","d":"M690 140 H780 V484 H690 Z","label":{"x":735,"y":230}},
+   {"id":"discovery-space","name":"Discovery space","desc":"A curtained alcove at the back of the stage, used to reveal scenes.","category":"performance","d":"M690 420 H740 V484 H690 Z","label":{"x":700,"y":520,"to":[715,484]}},
+   {"id":"upper-stage","name":"Upper stage","desc":"A balcony above the stage, used for walls, windows and royal appearances.","category":"performance","d":"M690 300 H750 V350 H690 Z","label":{"x":570,"y":320,"to":[690,325]}},
+   {"id":"stage","name":"Stage","desc":"A raised platform that juts out into the middle of the yard.","category":"performance","d":"M450 410 H690 V430 H450 Z","label":{"x":610,"y":395,"to":[610,412]}},
+   {"id":"trap-door","name":"Trap door","desc":"A hatch in the stage floor for ghosts, devils and sudden exits.","category":"performance","d":"M540 410 H576 V484 H540 Z","label":{"x":558,"y":520,"to":[558,484]}},
+   {"id":"pillars","name":"Pillars","desc":"Two posts that hold up the roof over the stage.","category":"structure","d":"M482 200 H494 V410 H482 Z M646 200 H658 V410 H646 Z","label":{"x":440,"y":300,"to":[482,320]}},
+   {"id":"heavens","name":"Heavens","desc":"The painted roof over the stage, which could hide machinery.","category":"structure","d":"M440 140 H700 V200 H440 Z","label":{"x":570,"y":170}}]}}},
+{"id":"proscenium","name":"Proscenium","caption":"19th c. · loosely after the Palais Garnier","views":{
+  "plan":{"viewBox":"0 0 800 560","parts":[
+   {"id":"backstage","name":"Backstage","desc":"Space behind the stage for storing sets and moving scenery.","category":"structure","d":"M180 20 H620 V90 H180 Z","label":{"x":400,"y":55}},
+   {"id":"wings","name":"Wings","desc":"Side areas just off the stage where actors wait and scenery is stored.","category":"structure","d":"M180 90 H260 V210 H180 Z M540 90 H620 V210 H540 Z","label":{"x":220,"y":150}},
+   {"id":"stage","name":"Stage","desc":"The platform where the performance happens, seen through the arch.","category":"performance","d":"M260 90 H540 V210 H260 Z","label":{"x":400,"y":150}},
+   {"id":"proscenium-arch","name":"Proscenium arch","desc":"The frame around the stage opening that separates stage from audience.","category":"structure","d":"M250 208 H550 V218 H250 Z","label":{"x":690,"y":205,"to":[550,213]}},
+   {"id":"apron","name":"Apron","desc":"The part of the stage that extends in front of the arch.","category":"performance","d":"M270 218 H530 A130 30 0 0 1 270 218 Z","label":{"x":400,"y":232}},
+   {"id":"orchestra-pit","name":"Orchestra pit","desc":"A sunken area in front of the stage where the musicians sit.","category":"performance","d":"M290 250 H510 V286 H290 Z","label":{"x":400,"y":268}},
+   {"id":"stalls","name":"Stalls","desc":"The ground-floor seating, fanned out facing the stage.","category":"audience","d":"M230 300 L570 300 L640 470 L160 470 Z","label":{"x":400,"y":380}},
+   {"id":"boxes","name":"Boxes","desc":"Small private compartments along the side walls.","category":"audience","d":"M118 300 H154 V324 H118 Z M118 328 H154 V352 H118 Z M118 356 H154 V380 H118 Z M118 384 H154 V408 H118 Z M118 412 H154 V436 H118 Z M118 440 H154 V464 H118 Z M646 300 H682 V324 H646 Z M646 328 H682 V352 H646 Z M646 356 H682 V380 H646 Z M646 384 H682 V408 H646 Z M646 412 H682 V436 H646 Z M646 440 H682 V464 H646 Z","label":{"x":55,"y":370,"to":[136,368]}},
+   {"id":"circle","name":"Circle","desc":"An upper balcony curving round the back of the auditorium.","category":"audience","d":"M160 478 H640 V512 H160 Z","label":{"x":400,"y":495}},
+   {"id":"foyer","name":"Foyer","desc":"The entrance hall where audiences gather before and after the show.","category":"circulation","d":"M260 525 H540 V555 H260 Z","label":{"x":400,"y":540}}]},
+  "section":{"viewBox":"0 0 800 560","parts":[
+   {"id":"stalls","name":"Stalls","desc":"The ground-floor seating, fanned out facing the stage.","category":"audience","d":"M40 400 L300 452 L300 484 L40 484 Z","label":{"x":130,"y":468}},
+   {"id":"circle","name":"Circle","desc":"An upper balcony curving round the back of the auditorium.","category":"audience","d":"M40 300 L210 340 L210 364 L40 364 Z","label":{"x":100,"y":345}},
+   {"id":"boxes","name":"Boxes","desc":"Small private compartments along the side walls.","category":"audience","d":"M215 320 H265 V350 H215 Z M215 360 H265 V390 H215 Z M215 400 H265 V430 H215 Z","label":{"x":150,"y":285,"to":[225,330]}},
+   {"id":"orchestra-pit","name":"Orchestra pit","desc":"A sunken area in front of the stage where the musicians sit.","category":"performance","d":"M300 452 H360 V484 H300 Z","label":{"x":330,"y":520,"to":[330,484]}},
+   {"id":"stage","name":"Stage","desc":"The platform where the performance happens, with open space below.","category":"performance","d":"M360 430 H740 V446 H360 Z","label":{"x":520,"y":480,"to":[520,446]}},
+   {"id":"fly-tower","name":"Fly tower","desc":"The tall space above the stage, where scenery is lifted out of sight.","category":"structure","d":"M378 40 H392 V200 H378 Z M726 40 H740 V430 H726 Z M378 40 H740 V54 H378 Z","label":{"x":560,"y":150}},
+   {"id":"curtain","name":"Curtain","desc":"The main drape that hides the stage until the show begins.","category":"performance","d":"M372 290 H380 V430 H372 Z","label":{"x":300,"y":275,"to":[374,300]}},
+   {"id":"proscenium-arch","name":"Proscenium arch","desc":"The frame around the stage opening that separates stage from audience.","category":"structure","d":"M366 200 H392 V290 H366 Z","label":{"x":250,"y":230,"to":[366,245]}},
+   {"id":"grid","name":"Grid","desc":"A framework high above the stage that carries the pulleys for scenery.","category":"structure","d":"M392 60 H726 V70 H392 Z","label":{"x":560,"y":100,"to":[560,70]}}]}}},
+{"id":"thrust","name":"Thrust","caption":"20th c. · loosely after the Stratford Festival Theatre","views":{
+  "plan":{"viewBox":"0 0 800 560","parts":[
+   {"id":"backstage","name":"Backstage","desc":"Space behind the stage wall for actors, props and costume changes.","category":"structure","d":"M220 20 H580 V80 H220 Z","label":{"x":400,"y":50}},
+   {"id":"upstage-wall","name":"Upstage wall","desc":"The back wall of the stage, with doors for entrances and exits.","category":"structure","d":"M220 80 H580 V92 H220 Z","label":{"x":650,"y":70,"to":[560,86]}},
+   {"id":"wings","name":"Wings","desc":"Side spaces next to the stage where actors wait to enter.","category":"structure","d":"M220 92 H280 V170 H220 Z M520 92 H580 V170 H520 Z","label":{"x":250,"y":137}},
+   {"id":"seating","name":"Seating","desc":"Rows of seats wrapped around three sides of the stage.","category":"audience","d":"M730 170 A330 330 0 0 1 70 170 L250 170 A150 150 0 0 0 550 170 Z","label":{"x":635,"y":256}},
+   {"id":"vomitories","name":"Vomitories","desc":"Tunnels through the seating that let actors and audience enter and leave.","category":"circulation","d":"M663.5 368.6 A330 330 0 0 1 641.3 395.1 L575.5 333.7 A240 240 0 0 0 591.7 314.4 Z M417.3 499.5 A330 330 0 0 1 382.7 499.5 L387.4 409.7 A240 240 0 0 0 412.6 409.7 Z M158.7 395.1 A330 330 0 0 1 136.5 368.6 L208.3 314.4 A240 240 0 0 0 224.5 333.7 Z","label":{"x":710,"y":400,"to":[618.3,353.2]}},
+   {"id":"thrust-stage","name":"Thrust stage","desc":"A stage that projects into the audience, which sits on three sides.","category":"performance","d":"M280 92 L520 92 L520 200 L455 310 L345 310 L280 200 Z","label":{"x":400,"y":200}},
+   {"id":"control-booth","name":"Control booth","desc":"The room at the back of the house where lighting and sound are run.","category":"structure","d":"M370 508 H430 V548 H370 Z","label":{"x":400,"y":528}}]}}},
+{"id":"blackbox","name":"Black box","caption":"Late 20th c. · a generic studio black box","views":{
+  "plan":{"viewBox":"0 0 800 560","parts":[
+   {"id":"walls","name":"Black walls","desc":"Matte black walls that hide the room and keep focus on the performers.","category":"structure","d":"M100 40 H700 V480 H100 Z M114 54 V466 H686 V54 Z","label":{"x":60,"y":60,"to":[107,90]}},
+   {"id":"flexible-seating","name":"Flexible seating","desc":"Movable risers that can be rearranged for each production.","category":"audience","d":"M250 90 H550 V160 H250 Z M250 360 H550 V430 H250 Z M130 160 H240 V360 H130 Z M560 160 H670 V360 H560 Z","label":{"x":400,"y":125}},
+   {"id":"playing-area","name":"Playing area","desc":"The open floor where the action happens; its shape changes with each show.","category":"performance","d":"M280 180 H520 V340 H280 Z","label":{"x":400,"y":260}},
+   {"id":"control-booth","name":"Control booth","desc":"A small room or corner where lighting and sound are run.","category":"structure","d":"M590 62 H680 V122 H590 Z","label":{"x":635,"y":92}},
+   {"id":"entrances","name":"Entrances","desc":"Doors in the wall for the audience and performers.","category":"circulation","d":"M380 40 H420 V54 H380 Z M380 466 H420 V480 H380 Z M100 230 H114 V270 H100 Z","label":{"x":400,"y":515,"to":[400,473]}}]},
+  "section":{"viewBox":"0 0 800 560","parts":[
+   {"id":"flexible-seating","name":"Flexible seating","desc":"Movable risers that can be rearranged for each production.","category":"audience","d":"M130 440 L300 440 L300 410 L260 410 L260 380 L220 380 L220 350 L180 350 L180 320 L130 320 Z M670 440 L500 440 L500 410 L540 410 L540 380 L580 380 L580 350 L620 350 L620 320 L670 320 Z","label":{"x":200,"y":424}},
+   {"id":"playing-area","name":"Playing area","desc":"The open floor where the action happens; its shape changes with each show.","category":"performance","d":"M300 440 H500 V452 H300 Z","label":{"x":400,"y":485,"to":[400,452]}},
+   {"id":"lighting-grid","name":"Lighting grid","desc":"A framework near the ceiling where lights are hung and aimed.","category":"structure","d":"M140 110 H660 V122 H140 Z","label":{"x":400,"y":90,"to":[400,110]}},
+   {"id":"catwalk","name":"Catwalk","desc":"A narrow walkway where crew can reach lights and rigging.","category":"structure","d":"M130 150 H310 V158 H130 Z M490 150 H670 V158 H490 Z","label":{"x":230,"y":185,"to":[230,158]}},
+   {"id":"control-booth","name":"Control booth","desc":"A small room or corner where lighting and sound are run.","category":"structure","d":"M600 230 H670 V290 H600 Z","label":{"x":635,"y":260}}]}}}
+]</script>
+
+<script>
+(() => {
+  const THEATRES = JSON.parse(document.getElementById('theatre-data').textContent);
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const CATS = [['performance', 'Performance'], ['audience', 'Audience'], ['circulation', 'Circulation'], ['structure', 'Structure']];
+  const state = { theatreId: THEATRES[0].id, view: 'plan', showAll: false };
+
+  const $ = (id) => document.getElementById(id);
+  const tabs = $('tabs'), stage = $('stage'), tip = $('tip');
+
+  function el(name, attrs = {}, text) {
+    const e = document.createElementNS(SVGNS, name);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  function hideTip() { tip.hidden = true; }
+
+  function showTip(g) {
+    tip.querySelector('strong').textContent = g.dataset.name;
+    tip.querySelector('span').textContent = g.dataset.desc;
+    tip.hidden = false;
+    const r = g.getBoundingClientRect(), t = tip.getBoundingClientRect(), m = 8;
+    let x = r.left + r.width / 2 - t.width / 2;
+    x = Math.max(m, Math.min(x, window.innerWidth - t.width - m));
+    let y = r.top - t.height - m;
+    if (y < m) y = Math.min(r.bottom + m, window.innerHeight - t.height - m);
+    tip.style.left = x + 'px';
+    tip.style.top = y + 'px';
+  }
+
+  function drawPart(p) {
+    const g = el('g', { class: `part cat-${p.category}`, tabindex: '0', role: 'img', 'aria-label': `${p.name}: ${p.desc}` });
+    g.dataset.name = p.name;
+    g.dataset.desc = p.desc;
+    g.append(el('path', { class: 'shape', d: p.d }));
+    if (p.category !== 'performance') g.append(el('path', { class: 'tex', d: p.d, fill: `url(#tex-${p.category})` }));
+    g.append(el('path', { class: 'hit', d: p.d }));
+    g.addEventListener('mouseenter', () => showTip(g));
+    g.addEventListener('mouseleave', hideTip);
+    g.addEventListener('focus', () => showTip(g));
+    g.addEventListener('blur', hideTip);
+    g.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') showTip(g); });
+    return g;
+  }
+
+  function render() {
+    hideTip();
+    const t = THEATRES.find((x) => x.id === state.theatreId);
+    if (state.view === 'section' && !t.views.section) state.view = 'plan';
+    const view = t.views[state.view];
+
+    tabs.replaceChildren(...THEATRES.map((x) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.setAttribute('role', 'tab'); b.textContent = x.name;
+      b.setAttribute('aria-selected', String(x.id === state.theatreId));
+      b.addEventListener('click', () => { state.theatreId = x.id; render(); });
+      return b;
+    }));
+    $('caption').textContent = `${t.name}: ${t.caption}`;
+
+    const vs = $('view-switch');
+    vs.hidden = !t.views.section;
+    for (const b of vs.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.view === state.view));
+
+    stage.setAttribute('viewBox', view.viewBox);
+    stage.classList.toggle('show-all', state.showAll);
+    const labels = el('g', { class: 'labels', 'aria-hidden': 'true' });
+    for (const p of view.parts) {
+      if (p.label.to) labels.append(el('line', { class: 'leader', x1: p.label.x, y1: p.label.y, x2: p.label.to[0], y2: p.label.to[1] }));
+      labels.append(el('text', { class: 'label', x: p.label.x, y: p.label.y }, p.name));
+    }
+    stage.replaceChildren(...view.parts.map(drawPart), labels);
+  }
+
+  $('legend').replaceChildren(...CATS.map(([key, name]) => {
+    const li = document.createElement('li');
+    const s = el('svg', { width: 22, height: 16, viewBox: '0 0 22 16', 'aria-hidden': 'true' });
+    s.append(el('rect', { x: 1, y: 1, width: 20, height: 14, rx: 2, style: `fill: var(--${key}); stroke: var(--outline)` }));
+    if (key !== 'performance') s.append(el('rect', { x: 1, y: 1, width: 20, height: 14, rx: 2, fill: `url(#tex-${key})` }));
+    li.append(s, name);
+    return li;
+  }));
+
+  $('toggle-labels').addEventListener('change', (e) => { state.showAll = e.target.checked; render(); });
+  for (const b of $('view-switch').querySelectorAll('button')) b.addEventListener('click', () => { state.view = b.dataset.view; render(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(); });
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest || !e.target.closest('.part')) hideTip(); });
+
+  render();
+})();
+</script>
+</body>
+</html>
